@@ -1,0 +1,1 @@
+"""Energy readings producer package."""
