@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 
 from src.generator import generate_batch, SIMULATED_INTERVAL_SECONDS
 from src.data_quality import introduce_problem
+from src.kafka_producer import (publish_readings, close_producer)
 
 
 GENERATION_INTERVAL_SECONDS = 5
@@ -38,11 +39,12 @@ def main():
 
                 processed_readings.append(processed)
 
+            published_count = publish_readings( processed_readings)
+
             print(f"\nSimulated time: {simulated_time.isoformat()}")
             print(f"Batch readings: {len(processed_readings)}")
+            print( f"Batch completed: {published_count} readings "f"published to energy_raw")
 
-            for reading in processed_readings:
-                print(json.dumps(reading))
 
             simulated_time += timedelta(
                 seconds=SIMULATED_INTERVAL_SECONDS
@@ -53,6 +55,8 @@ def main():
     except KeyboardInterrupt:
         print("\nEnergy Data Generator Stopped.")
 
+    finally:
+        close_producer()
 
 if __name__ == "__main__":
     main()

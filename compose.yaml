@@ -104,7 +104,7 @@ services:
 
         echo "Creating Kafka topics..."
 
-        for topic in energy_raw energy_cleaned energy_analytics energy_alerts
+        for topic in energy_raw energy_cleaned energy_rejected energy_analytics energy_alerts
         do
           /opt/kafka/bin/kafka-topics.sh \
             --bootstrap-server kafka:19092 \
