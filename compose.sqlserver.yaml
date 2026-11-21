@@ -1,0 +1,34 @@
+# Compose override: point Spark at SQL Server instead of PostgreSQL.
+# Use together with the main file:
+#   docker compose -f compose.yaml -f compose.sqlserver.yaml up -d
+#
+# Option A (default): SQL Server runs on YOUR Windows machine (the one you open in SSMS).
+#   SQLSERVER_HOST defaults to host.docker.internal, i.e. your computer, seen from the container.
+# Option B: SQL Server in Docker: set SQLSERVER_HOST=mssql in .env and add `--profile mssql`.
+#
+# Required in .env:  SQLSERVER_PASSWORD=...   (SQL login password, NOT a Windows login)
+# Optional in .env:  SQLSERVER_HOST, SQLSERVER_PORT, SQLSERVER_DB, SQLSERVER_USER
+services:
+  spark:
+    environment:
+      SQLSERVER_JDBC_URL: jdbc:sqlserver://${SQLSERVER_HOST:-host.docker.internal}:${SQLSERVER_PORT:-1433};databaseName=${SQLSERVER_DB:-energy_db};encrypt=true;trustServerCertificate=true
+      SQLSERVER_USER: ${SQLSERVER_USER:-sa}
+      SQLSERVER_PASSWORD: ${SQLSERVER_PASSWORD:?set SQLSERVER_PASSWORD in .env}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # needed on Linux; Docker Desktop already has it
+
+  # Option B only. Starts with: docker compose -f compose.yaml -f compose.sqlserver.yaml --profile mssql up -d
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    profiles: ["mssql"]
+    ports:
+      - "${SQLSERVER_PORT:-1433}:1433"
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${SQLSERVER_PASSWORD:?set SQLSERVER_PASSWORD in .env}
+    volumes:
+      - mssql_data:/var/opt/mssql
+    restart: unless-stopped
+
+volumes:
+  mssql_data:
