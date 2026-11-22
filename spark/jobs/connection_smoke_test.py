@@ -66,3 +66,4 @@ query = (
 print("Spark is listening to energy_cleaned...")
 
 query.awaitTermination()
+--
