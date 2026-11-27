@@ -238,3 +238,38 @@ Expected result:
   recreated. Results already written to SQL Server are kept.
 - Do not use `docker compose down -v`: it deletes the volumes, including the database.
 - Never commit `.env`. It contains passwords.
+
+
+
+
+
+
+حط ملف energy_aggregations.py في فولدر spark/jobs/ (جنب energy_quality.py و db_writer.py)، وافتح PowerShell جوه فولدر المشروع ونفّذ الأوامر دي بالترتيب:
+
+1. تفعيل ملفات SQL Server:
+
+PowerShell
+$env:COMPOSE_FILE="compose.yaml;compose.sqlserver.yaml"
+$env:COMPOSE_PROFILES="mssql"
+2. التأكد إن توبيك energy_cleaned شغال وفيه داتا من NiFi:
+
+PowerShell
+docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic energy_cleaned --from-beginning --max-messages 3 --timeout-ms 15000
+(المفروض يطبع 3 رسائل JSON)
+
+3. إنشاء جدول energy_analytics في SQL Server (استبدل <password> بباسورد SQL Server اللي في .env):
+
+PowerShell
+Get-Content database\sqlserver\001_init_sqlserver.sql | docker compose exec -T mssql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "<password>" -C
+4. تشغيل كود التجميع (Spark Streaming Job):
+
+PowerShell
+docker compose exec -e SPARK_CHECKPOINT_DIR=/tmp/checkpoints/energy-aggregations spark /opt/spark/bin/spark-submit --master 'local[*]' --conf spark.jars.ivy=/tmp/.ivy2 --driver-java-options "-Duser.timezone=UTC" --packages org.apache.spark:spark-sql-kafka-0-10_2.13:4.3.0,com.microsoft.sqlserver:mssql-jdbc:12.8.1.jre11 /opt/spark/work-dir/jobs/energy_aggregations.py
+(سيب التيرمينال ده مفتوح، هيطبع Reading energy_cleaned... وبعدها batch 0: ... rows upserted into energy_analytics)
+
+5. التأكد إن النتائج اتخزنت في SQL Server (في PowerShell تاني مع نفس متغيرات الخطوة 1):
+
+PowerShell
+docker compose exec -T mssql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "<password>" -C -d energy_db -Q "SELECT device_type, SUM(total_energy_kwh) AS total_kwh FROM dbo.energy_analytics WHERE flow_type='consumption' GROUP BY device_type ORDER BY total_kwh DESC"
+PowerShell
+docker compose exec -T mssql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "
