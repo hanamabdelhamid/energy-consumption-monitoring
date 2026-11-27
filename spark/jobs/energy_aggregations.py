@@ -1,4 +1,3 @@
-
 import os
 
 from pyspark.sql import SparkSession
@@ -9,11 +8,12 @@ from db_writer import upsert
 
 KAFKA_BOOTSTRAP_SERVERS = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "kafka:19092")
 
-KAFKA_TOPIC = os.getenv("KAFKA_TOPIC", "energy_raw")
+KAFKA_TOPIC = os.getenv("KAFKA_TOPIC", "energy_cleaned")
 STARTING_OFFSETS = os.getenv("STARTING_OFFSETS", "latest")  
 CHECKPOINT_DIR = os.getenv(
     "SPARK_CHECKPOINT_DIR", "/opt/spark/work-dir/checkpoints/energy-aggregations"
 )
+
 
 WINDOW_DURATION = os.getenv("WINDOW_DURATION", "1 hour")
 WATERMARK = "2 minutes"
@@ -76,7 +76,7 @@ def main() -> None:
     )
     spark.sparkContext.setLogLevel("WARN")
 
-    
+    # 1) Read from Kafka: bytes -> string
     stream = (
         spark.readStream.format("kafka")
         .option("kafka.bootstrap.servers", KAFKA_BOOTSTRAP_SERVERS)
@@ -87,16 +87,16 @@ def main() -> None:
         .select(F.col("value").cast("string").alias("value"))
     )
 
-
+    
     valid = (
         eq.with_validity(eq.parse_readings(stream))
         .filter(F.col("invalid_reason").isNull())
     )
 
- 
+    
     aggregated = aggregate_windows(valid.withWatermark("measured_at", WATERMARK))
 
- 
+    
     query = (
         aggregated.writeStream.outputMode("update")
         .foreachBatch(save_batch)
