@@ -291,7 +291,7 @@
         "properties": {
           "Routing Strategy": "Route to Property name",
           "energy_valid": "${energy_kwh:toDecimal():minus(${expected_energy_kwh:toDecimal()}):math(\"abs\"):le(0.0001)}",
-          "energy_invalid": "${energy_kwh:toDecimal():minus(${expected_energy_kwh:toDecimal()}):math(\"abs\"):gt(0.00001)}"
+          "energy_invalid": "${energy_kwh:toDecimal():minus(${expected_energy_kwh:toDecimal()}):math(\"abs\"):gt(0.0001)}"
         },
         "propertyDescriptors": {
           "Routing Strategy": {
@@ -829,10 +829,10 @@
           "version": "2.8.0"
         },
         "properties": {
-          "energy_kwh_corrected": "${energy_kwh}",
+          "energy_kwh_corrected": "true",
           "Delete Attributes Expression": null,
           "Store State": "Do not store state",
-          "original_energy_kwh": "true",
+          "original_energy_kwh": "${energy_kwh}",
           "Cache Value Lookup Cache Size": "100",
           "Stateful Variables Initial Value": null
         },
