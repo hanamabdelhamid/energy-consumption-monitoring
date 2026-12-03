@@ -1,7 +1,3 @@
--- SQL Server (T-SQL) version of database/init/001_init.sql.
--- Run once in SSMS (File > Open > this file > Execute). Safe to re-run.
--- All timestamps are stored in UTC.
-
 IF DB_ID(N'energy_db') IS NULL
     CREATE DATABASE energy_db;
 GO

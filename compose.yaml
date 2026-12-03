@@ -17,6 +17,7 @@ services:
       - kafka_data:/data
 
     restart: "no"
+
   # ==========================================
   # 1. APACHE KAFKA
   # ==========================================
@@ -65,7 +66,7 @@ services:
       test:
         [
           "CMD-SHELL",
-          "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1",
+          "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"
         ]
       interval: 10s
       timeout: 10s
@@ -74,17 +75,22 @@ services:
 
     restart: unless-stopped
 
+  # ==========================================
+  # SPARK CHECKPOINT PERMISSIONS
+  # ==========================================
   spark-checkpoint-permissions:
     image: busybox:1.36
     user: "0:0"
+
     command:
       - sh
       - -c
       - "mkdir -p /data && chown -R 185:185 /data && chmod -R u+rwX /data"
+
     volumes:
       - spark_checkpoints:/data
-    restart: "no"
 
+    restart: "no"
 
   # ==========================================
   # 2. KAFKA TOPIC INITIALIZATION
@@ -116,7 +122,7 @@ services:
 
         echo "Creating Kafka topics..."
 
-        for topic in energy_raw energy_cleaned energy_rejected energy_analytics energy_alerts
+        for topic in energy_raw energy_cleaned energy_rejected
         do
           /opt/kafka/bin/kafka-topics.sh \
             --bootstrap-server kafka:19092 \
@@ -161,39 +167,7 @@ services:
     restart: unless-stopped
 
   # ==========================================
-  # 4. POSTGRESQL DATABASE
-  # ==========================================
-  postgres:
-    image: postgres:18.7
-
-    ports:
-      - "${POSTGRES_HOST_PORT:-5432}:5432"
-
-    environment:
-      POSTGRES_DB: ${POSTGRES_DB:-energy_db}
-      POSTGRES_USER: ${POSTGRES_USER:-energy_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local_postgres_password_change_me}
-      PGDATA: /var/lib/postgresql/18/docker
-
-    volumes:
-      - postgres_data:/var/lib/postgresql
-      - ./database/init:/docker-entrypoint-initdb.d:ro
-
-    healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          "pg_isready -U ${POSTGRES_USER:-energy_user} -d ${POSTGRES_DB:-energy_db}",
-        ]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 10s
-
-    restart: unless-stopped
-
-  # ==========================================
-  # 5. PYTHON DATA PRODUCER
+  # 4. PYTHON DATA PRODUCER
   # ==========================================
   producer:
     build:
@@ -212,39 +186,46 @@ services:
     restart: unless-stopped
 
   # ==========================================
-  # 6. APACHE SPARK / PYSPARK
+  # 5. APACHE SPARK / PYSPARK
   # ==========================================
   spark:
     image: apache/spark:4.3.0-java21-python3
 
     working_dir: /opt/spark/work-dir
 
-    command: ["bash", "-lc", "mkdir -p /tmp/spark-ivy && chmod 777 /tmp/spark-ivy && sleep infinity"]
+    command:
+      [
+        "bash",
+        "-lc",
+        "mkdir -p /tmp/spark-ivy && chmod 777 /tmp/spark-ivy && sleep infinity"
+      ]
+
     ports:
       - "${SPARK_UI_HOST_PORT:-4040}:4040"
 
     environment:
       SPARK_CONF_DIR: /opt/spark/conf
+
       # Kafka connection
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
 
-      # PostgreSQL connection
-      POSTGRES_JDBC_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-energy_db}
-      POSTGRES_USER: ${POSTGRES_USER:-energy_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local_postgres_password_change_me}
+      # SQL Server connection (host machine)
+      SQLSERVER_JDBC_URL: "jdbc:sqlserver://${SQLSERVER_HOST:-host.docker.internal}:${SQLSERVER_PORT:-1433};databaseName=${SQLSERVER_DB:-energy_db};encrypt=true;trustServerCertificate=true"
+      SQLSERVER_USER: ${SQLSERVER_USER:-sa}
+      SQLSERVER_PASSWORD: ${SQLSERVER_PASSWORD:?set SQLSERVER_PASSWORD in .env}
 
       # Spark application settings
       PYSPARK_PYTHON: python3
       SPARK_LOCAL_IP: 0.0.0.0
 
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
     volumes:
       # Spark application code
       - ./spark/jobs:/opt/spark/work-dir/jobs:ro
 
-      # Shared JSON schema
-      - ./schemas:/opt/spark/work-dir/schemas:ro
-
-       # Spark configuration
+      # Spark configuration
       - ./spark/conf/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
 
       # Streaming checkpoints
@@ -252,9 +233,6 @@ services:
 
     depends_on:
       kafka:
-        condition: service_healthy
-
-      postgres:
         condition: service_healthy
 
       spark-checkpoint-permissions:
@@ -267,7 +245,6 @@ services:
 # ==========================================
 volumes:
   kafka_data:
-  postgres_data:
 
   nifi_conf:
   nifi_database_repo:
