@@ -66,7 +66,7 @@ services:
       test:
         [
           "CMD-SHELL",
-          "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"
+          "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1",
         ]
       interval: 10s
       timeout: 10s
@@ -167,6 +167,26 @@ services:
     restart: unless-stopped
 
   # ==========================================
+  # 4. MICROSOFT SQL SERVER (OPTIONAL)
+  # ==========================================
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    profiles: ["mssql"]
+
+    ports:
+      - "${SQLSERVER_HOST_PORT:-1433}:1433"
+
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${SQLSERVER_PASSWORD:?set SQLSERVER_PASSWORD in .env}
+
+    volumes:
+      - mssql_data:/var/opt/mssql
+
+    restart: unless-stopped
+
+  # ==========================================
   # 4. PYTHON DATA PRODUCER
   # ==========================================
   producer:
@@ -197,7 +217,7 @@ services:
       [
         "bash",
         "-lc",
-        "mkdir -p /tmp/spark-ivy && chmod 777 /tmp/spark-ivy && sleep infinity"
+        "mkdir -p /tmp/spark-ivy && chmod 777 /tmp/spark-ivy && sleep infinity",
       ]
 
     ports:
@@ -255,3 +275,4 @@ volumes:
   nifi_logs:
 
   spark_checkpoints:
+  mssql_data:
